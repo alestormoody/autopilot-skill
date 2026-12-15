@@ -25,8 +25,8 @@ def git(*args):
 
 def remove(names):
     for name in names:
-        if os.path.isfile(name):
-            os.remove(name)
+        if os.path.islink(name) or os.path.isfile(name):
+            os.remove(name)  # removes a link itself, never its target
 
 
 def exclude():
@@ -62,14 +62,16 @@ def start(plan, session):
         sys.exit(f"autopilot-ctl: plan not found: {plan}")
     if os.path.commonpath([root, path]) != root:
         sys.exit("autopilot-ctl: the plan must be inside the current project")
+    branch = work_branch(plan)  # first: if it fails, no run is started
     remove(FILES[1:])
     lines = [os.path.relpath(path, root)]
     if session and not session.startswith("${"):  # an unsubstituted placeholder: the first stop adopts the run
         lines.append(f"session: {session}")
-    with open(FILES[0], "w") as f:
+    tmp = f"{FILES[0]}.tmp.{os.getpid()}"
+    with open(tmp, "x") as f:
         f.write("\n".join(lines) + "\n")
+    os.replace(tmp, FILES[0])  # replaces a link named .autopilot instead of writing through it
     exclude()
-    branch = work_branch(plan)
     print(f"autopilot started: plan {lines[0]}" + (f", branch {branch}" if branch else ""))
 
 

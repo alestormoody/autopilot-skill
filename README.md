@@ -82,7 +82,7 @@ allow it. Details in [docs/safety.md](docs/safety.md).
 
 - **Workspace trust.** Claude Code applies a project's `.claude/settings.json` allow rules only after you accept the
   workspace trust dialog for that folder (shown in interactive sessions, not in `claude -p`): open the project once
-  with `claude`, or use `.claude/settings.local.json`.
+  with `claude`, or use an untracked `.claude/settings.local.json` (in a real `.claude` directory).
 - **Allow rules match command text; they are not a sandbox.** The example rules in
   `examples/settings.permissions.json` cover routine local work only: exact test, build and lint commands,
   `git add`, `git commit`, reading files.

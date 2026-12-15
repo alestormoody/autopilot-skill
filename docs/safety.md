@@ -5,8 +5,9 @@
 `examples/settings.permissions.json` lists `permissions.allow` rules for routine local development only: reading
 files, starting and stopping a run with the plugin's `autopilot-ctl` (it writes only the run's own files and
 creates the work branch with a plain `git switch -c`), the usual test, build and lint commands written out exactly (no wildcard, so no extra flags such as
-`npm test --script-shell=...` or `make --eval=...`), and local git work (add, commit). Creating the work branch happens once per run and still asks: `git switch -c`
-and `git checkout -b` accept flags such as `--discard-changes` or `-f` that drop local changes. Read-only
+`npm test --script-shell=...` or `make --eval=...`), and local git work (add, commit). There is no rule for `git switch -c` or `git checkout -b`: they accept flags such
+as `--discard-changes` or `-f` that drop local changes, so the branch is created inside `autopilot-ctl start`, which
+passes no such flag. Read-only
 git commands (`git status`, `git diff`, `git log`) are already allowed by Claude Code. Add the exact test command of
 your project if it is not in the list. Merge the rules you want into your project's `.claude/settings.json`, so auto
 mode and the default permission mode stop asking for routine steps of a run.
@@ -15,7 +16,8 @@ mode and the default permission mode stop asking for routine steps of a run.
 have accepted the workspace trust dialog for that folder, which appears when you open it in an interactive session.
 `claude -p` and SDK sessions do not show the dialog, so in a folder you never opened interactively those rules are
 ignored. Open the project once with `claude` and accept, or put the rules in `.claude/settings.local.json`, which
-Claude Code applies without the trust step while the file stays untracked. See
+Claude Code applies without the trust step while the file stays untracked and `.claude` is a real directory, not a
+link (see "When your local settings file needs trust" on the same page). See
 https://code.claude.com/docs/en/permissions#project-allow-rules-and-workspace-trust
 
 - **Allow rules match command text; they are not a sandbox.** `Bash(npm test)` lets `npm test` run whatever the

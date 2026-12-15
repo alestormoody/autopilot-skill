@@ -63,10 +63,51 @@ class Ctl(unittest.TestCase):
         self.assertEqual(self.git("branch", "--show-current").strip(), "autopilot/plan-2")
 
     def test_uncommitted_changes_are_kept(self):
-        with open(os.path.join(self.dir, "notes.txt"), "w") as f:
-            f.write("work in progress")
-        self.ctl("start", ".planning/PLAN.md", "a")
-        self.assertEqual(self.read("notes.txt"), "work in progress")
+        for name in ("staged.txt", "unstaged.txt"):
+            with open(os.path.join(self.dir, name), "w") as f:
+                f.write("committed")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "files")
+        with open(os.path.join(self.dir, "staged.txt"), "w") as f:
+            f.write("staged change")
+        self.git("add", "staged.txt")
+        with open(os.path.join(self.dir, "unstaged.txt"), "w") as f:
+            f.write("unstaged change")
+        with open(os.path.join(self.dir, "new.txt"), "w") as f:
+            f.write("untracked")
+        r = self.ctl("start", ".planning/PLAN.md", "a")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.git("branch", "--show-current").strip(), "autopilot/plan")
+        self.assertEqual(self.read("staged.txt"), "staged change")
+        self.assertEqual(self.read("unstaged.txt"), "unstaged change")
+        self.assertEqual(self.read("new.txt"), "untracked")
+        self.assertEqual(self.git("diff", "--cached", "--name-only").split(), ["staged.txt"])
+        self.assertEqual(self.git("diff", "--name-only").split(), ["unstaged.txt"])
+
+    def test_failed_branch_starts_no_run(self):
+        self.git("branch", "autopilot")  # a ref named autopilot blocks autopilot/plan
+        with open(os.path.join(self.dir, ".autopilot.state"), "w") as f:
+            f.write("old")
+        r = self.ctl("start", ".planning/PLAN.md", "a")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, ".autopilot")))
+        self.assertTrue(os.path.exists(os.path.join(self.dir, ".autopilot.state")))  # nothing touched
+        self.assertEqual(self.git("branch", "--show-current").strip(), "main")
+
+    def test_links_are_replaced_not_followed(self):
+        target = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+        target.write("keep me")
+        target.close()
+        try:
+            for name in (".autopilot", ".autopilot.state"):
+                os.symlink(target.name, os.path.join(self.dir, name))
+            self.assertEqual(self.ctl("start", ".planning/PLAN.md", "a").returncode, 0)
+            self.assertFalse(os.path.islink(os.path.join(self.dir, ".autopilot")))
+            self.assertFalse(os.path.lexists(os.path.join(self.dir, ".autopilot.state")))
+            with open(target.name) as f:
+                self.assertEqual(f.read(), "keep me")
+        finally:
+            os.remove(target.name)
 
     def test_placeholder_or_missing_session_writes_no_owner(self):
         self.ctl("start", ".planning/PLAN.md", "${CLAUDE_SESSION_ID}")
