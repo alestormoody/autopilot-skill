@@ -1,7 +1,7 @@
 {
   "name": "autopilot",
   "displayName": "Autopilot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Runs a phased plan to the end without stopping: Definition of Done per phase, an external reviewer on every step, mediation after three rounds, and only intentional stops.",
   "author": {
     "name": "alestormoody"

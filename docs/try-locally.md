@@ -18,6 +18,9 @@ mkdir -p ~/autopilot-trial && cd ~/autopilot-trial && git init -b main
 claude --plugin-dir /path/to/autopilot-skill
 ```
 
+Accept the workspace trust dialog when Claude Code shows it: until then the project's `.claude/settings.json` allow
+rules are ignored (headless `claude -p` sessions never show it; see `docs/safety.md`).
+
 In that session run `/autopilot:autopilot .planning/PLAN.md`. If you edit the plugin while the session is open, run
 `/reload-plugins`.
 
