@@ -63,6 +63,9 @@ independent of blocked boxes.
 | `AUTOPILOT_REVIEW_TIMEOUT` | `285` | Seconds per attempt of `autopilot-review`; two attempts fit in the Bash tool's 600 s limit |
 | `AUTOPILOT_MAX_IDLE` | `5` (at most `7`) | Stops in a row without progress before the final summary is required |
 
+`autopilot-ctl start <plan> <session id>` and `autopilot-ctl stop` (also in `bin/`) start and stop a run as single
+simple commands, so one permission rule covers them: they write only the run's files and create the work branch.
+
 `autopilot-review [-r ROUND] [-m "WHAT TO CHECK"] <name> <files...>` (in the plugin's `bin/`) runs the reviewer with a
 read-only prompt and the round rules, applies the timeout, retries once on failure or empty output, saves
 `review-<name>.md` in the temporary directory and prints it. The hook recognises the reviewer's program, the wrapper
@@ -77,6 +80,9 @@ What it never does on its own: publish (push, pull requests, releases, messages)
 permanently, spend money. Those are recorded as blockers for you. A pull request is opened only when the plan or you
 allow it. Details in [docs/safety.md](docs/safety.md).
 
+- **Workspace trust.** Claude Code applies a project's `.claude/settings.json` allow rules only after you accept the
+  workspace trust dialog for that folder (shown in interactive sessions, not in `claude -p`): open the project once
+  with `claude`, or use `.claude/settings.local.json`.
 - **Allow rules match command text; they are not a sandbox.** The example rules in
   `examples/settings.permissions.json` cover routine local work only: exact test, build and lint commands,
   `git add`, `git commit`, reading files.

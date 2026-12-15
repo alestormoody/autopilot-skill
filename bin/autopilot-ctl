@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""autopilot-ctl: start or stop an autopilot run in the current project, as single simple commands.
+
+Usage:
+  autopilot-ctl start <plan> [<session id>]   remove old state, write .autopilot (plan and owning session),
+                                             exclude .autopilot* from git, create the work branch when on main
+  autopilot-ctl stop                         remove .autopilot, .autopilot.state and .autopilot.owner
+
+Run it from the project root. It never deletes anything but the run's own files and never discards changes: the work
+branch is created with a plain `git switch -c`, which keeps uncommitted changes.
+"""
+import os
+import re
+import subprocess
+import sys
+
+FILES = (".autopilot", ".autopilot.state", ".autopilot.owner")
+MAIN = ("main", "master")
+
+
+def git(*args):
+    r = subprocess.run(["git", *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def remove(names):
+    for name in names:
+        if os.path.isfile(name):
+            os.remove(name)
+
+
+def exclude():
+    common = git("rev-parse", "--git-common-dir")
+    if common is None:
+        return  # not a git repository: nothing to exclude
+    path = os.path.join(common, "info", "exclude")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    text = open(path).read() if os.path.isfile(path) else ""
+    if ".autopilot*" not in text.splitlines():
+        with open(path, "a") as f:
+            f.write(("" if text.endswith("\n") or not text else "\n") + ".autopilot*\n")
+
+
+def work_branch(plan):
+    current = git("branch", "--show-current")
+    if current is None or current not in MAIN:
+        return current  # already on a work branch (or not a repository): keep it
+    stem = re.sub(r"[^a-z0-9]+", "-", os.path.splitext(os.path.basename(plan))[0].lower()).strip("-") or "plan"
+    name, n = f"autopilot/{stem}", 1
+    while git("rev-parse", "--verify", "--quiet", f"refs/heads/{name}") is not None:
+        n += 1
+        name = f"autopilot/{stem}-{n}"
+    if git("switch", "-c", name) is None:
+        sys.exit(f"autopilot-ctl: cannot create the branch {name}")
+    return name
+
+
+def start(plan, session):
+    root = os.path.realpath(".")
+    path = os.path.realpath(plan)
+    if not os.path.isfile(path):
+        sys.exit(f"autopilot-ctl: plan not found: {plan}")
+    if os.path.commonpath([root, path]) != root:
+        sys.exit("autopilot-ctl: the plan must be inside the current project")
+    remove(FILES[1:])
+    lines = [os.path.relpath(path, root)]
+    if session and not session.startswith("${"):  # an unsubstituted placeholder: the first stop adopts the run
+        lines.append(f"session: {session}")
+    with open(FILES[0], "w") as f:
+        f.write("\n".join(lines) + "\n")
+    exclude()
+    branch = work_branch(plan)
+    print(f"autopilot started: plan {lines[0]}" + (f", branch {branch}" if branch else ""))
+
+
+def main(argv):
+    if len(argv) >= 2 and argv[0] == "start" and len(argv) <= 3:
+        start(argv[1], argv[2] if len(argv) == 3 else "")
+    elif argv == ["stop"]:
+        remove(FILES)
+        print("autopilot stopped")
+    else:
+        sys.exit(__doc__.strip())
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

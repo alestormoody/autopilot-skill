@@ -152,9 +152,11 @@ class EndToEnd(unittest.TestCase):
         # step 3: marker with the owning session; step 4: dedicated branch, never main
         self.assertIn("`session: ${CLAUDE_SESSION_ID}`", SKILL)
         self.assertIn("dedicated branch", SKILL)
-        with open(os.path.join(self.repo, ".autopilot"), "w") as f:
-            f.write(".planning/PLAN.md\nsession: s1\n")
-        self.git("switch", "-q", "-c", "autopilot/run")
+        self.assertIn("`autopilot-ctl start <plan> ${CLAUDE_SESSION_ID}`", SKILL)
+        ctl = subprocess.run([sys.executable, os.path.join(ROOT, "bin", "autopilot-ctl"), "start", ".planning/PLAN.md",
+                              "s1"], cwd=self.repo, env=self.env, capture_output=True, text=True)
+        self.assertEqual(ctl.returncode, 0, ctl.stderr)
+        self.record("Bash", {"command": "autopilot-ctl start .planning/PLAN.md s1"}, ctl.stdout)
         self.commit("Plan as boxes")
 
         # Phase 1: Definition of Done first
@@ -219,7 +221,7 @@ class EndToEnd(unittest.TestCase):
 
         # git: never main, one commit per ticked box, whose diff ticks that box
         self.assertIn("tick the box, commit.", SKILL)
-        self.assertEqual(self.git("branch", "--show-current").strip(), "autopilot/run")
+        self.assertEqual(self.git("branch", "--show-current").strip(), "autopilot/plan")
         self.assertEqual(self.git("log", "main", "--format=%s").split(), ["Plan"])
         ticked = re.findall(r"^- \[x\] (.+)$", self.git("show", "HEAD:.planning/PLAN.md"), re.M)
         self.assertEqual(ticked, ["Greeting module", "Parser", "Docs", "Changelog"])

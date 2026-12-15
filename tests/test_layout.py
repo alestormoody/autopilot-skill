@@ -44,7 +44,7 @@ class Layout(unittest.TestCase):
         for rule in allow:
             self.assertIsNone(excluded.search(rule), rule)
             if "*" in rule and rule != "Read(./**)":  # wildcards only on local git commands that cannot run code
-                self.assertIn(rule, ("Bash(git add *)", "Bash(git commit *)"))
+                self.assertIn(rule, ("Bash(git add *)", "Bash(git commit *)", "Bash(autopilot-ctl start *)"))
         with open(os.path.join(ROOT, "examples", "settings.opt-in.json")) as f:
             opt_in = json.load(f)["permissions"]["allow"]
         self.assertEqual([r for r in opt_in if "push" in r or "gh " in r],
