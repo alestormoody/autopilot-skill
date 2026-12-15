@@ -1,0 +1,21 @@
+{
+  "name": "autopilot",
+  "displayName": "Autopilot",
+  "version": "0.1.0",
+  "description": "Runs a phased plan to the end without stopping: Definition of Done per phase, an external reviewer on every step, mediation after three rounds, and only intentional stops.",
+  "author": {
+    "name": "alestormoody"
+  },
+  "repository": "https://github.com/alestormoody/autopilot-skill",
+  "license": "MIT",
+  "keywords": [
+    "autopilot",
+    "planning",
+    "code-review",
+    "stop-hook",
+    "codex"
+  ],
+  "engines": {
+    "claude-code": ">=2.1.323"
+  }
+}

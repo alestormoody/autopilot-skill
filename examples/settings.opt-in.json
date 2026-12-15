@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(autopilot-review *)",
+      "Bash(git push -u origin HEAD)",
+      "Bash(gh pr create --fill)"
+    ]
+  }
+}

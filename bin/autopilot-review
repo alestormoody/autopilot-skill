@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""autopilot-review: run the configured reviewer on a set of files with the autopilot review prompt.
+
+Usage: autopilot-review [-r ROUND] [-m WHAT_TO_CHECK] <name> <files...>
+
+The reviewer is AUTOPILOT_REVIEWER, else "reviewer" in .autopilot.json (current directory), else `codex exec`; the
+prompt is passed as its last argument, stdin is closed. Timeout AUTOPILOT_REVIEW_TIMEOUT seconds per attempt (default 285, so both attempts fit in 600 s). One
+automatic retry on a non-zero exit, a timeout or an output without a verdict line. The output is saved as
+review-<name>.md in the temporary directory and printed; exit 0 when it has a verdict, 1 otherwise. From round 2 the
+end of the previous review-<name>.md is included in the prompt, so the reviewer can check the fixes.
+"""
+import argparse
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import tempfile
+
+DEFAULT_REVIEWER = "codex exec"
+# the same verdict pattern as the Stop hook: a verdict the hook would not see is no verdict
+VERDICT = re.compile(r"(?:APPROVED|APPROVATO|MEDIATED|MEDIATO)\s*:\s*(?:yes|s[iì]|no)\b", re.I)
+PREVIOUS_CHARS = 4000
+CHILD = None
+NAME = re.compile(r"^[\w.-]+$")
+
+
+def reviewer_command():
+    cmd = os.environ.get("AUTOPILOT_REVIEWER", "").strip()
+    if not cmd:
+        try:
+            with open(".autopilot.json") as f:
+                cmd = str(json.load(f).get("reviewer", "")).strip()
+        except Exception:
+            cmd = ""
+    return cmd or DEFAULT_REVIEWER
+
+
+def prompt(files, round_no, what, previous=""):
+    lines = [
+        "Do NOT run anything that changes state and do not modify files: no code, tests, scripts or writes. "
+        "Reading files and read-only commands are allowed and expected.",
+        f"Review round {round_no} of an autopilot run.",
+        "Files to review: " + ", ".join(files) + ".",
+    ]
+    if what:
+        lines.append("What to check: " + what)
+    if round_no <= 1:
+        lines.append("Round 1: report only real problems against the plan and its Definition of Done (bugs, missing "
+                     "requirements, tests that do not prove what they claim, security). No optional improvements.")
+    else:
+        lines.append("This is a later round: check only that the findings of the previous round are fixed, with no new "
+                     "ideas or improvements.")
+        if previous:
+            lines.append("End of the previous round's output:\n<<<\n" + previous[-PREVIOUS_CHARS:] + "\n>>>")
+    lines.append("Give file and line for every finding. End with one line in the form APPROVED colon followed by yes "
+                 "or no.")
+    return "\n".join(lines)
+
+
+def run_once(argv, timeout):
+    """(exit code or None on timeout, output)."""
+    global CHILD
+    try:
+        proc = CHILD = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, start_new_session=True)
+    except OSError as e:
+        return 127, f"cannot start the reviewer: {e}\n"
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+        return proc.returncode, out
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)  # the reviewer may have started children of its own
+        except OSError:
+            pass
+        out, _ = proc.communicate()
+        return None, (out or "") + f"\n[autopilot-review] timed out after {timeout} s\n"
+
+
+def stop_child(signum, _frame):
+    """Killed by the caller (for example its own timeout): take the reviewer and its children down too."""
+    if CHILD is not None and CHILD.poll() is None:
+        try:
+            os.killpg(CHILD.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    sys.exit(128 + signum)
+
+
+def main(args=None):
+    ap = argparse.ArgumentParser(prog="autopilot-review", description=__doc__.splitlines()[0])
+    ap.add_argument("-r", "--round", type=int, default=1, help="review round, 1 for the first")
+    ap.add_argument("-m", "--message", default="", help="what to check, in plain words")
+    ap.add_argument("name", help="review name: the output is review-<name>.md")
+    ap.add_argument("files", nargs="+")
+    a = ap.parse_args(args)
+    if not NAME.match(a.name):
+        ap.error("name may contain only letters, digits, '.', '_' and '-'")
+    # per attempt: two attempts (285 s each) fit in the Bash tool's 600 s limit
+    timeout = float(os.environ.get("AUTOPILOT_REVIEW_TIMEOUT") or 285)
+    out_path = os.path.join(tempfile.gettempdir(), f"review-{a.name}.md")
+    previous = ""
+    if a.round > 1 and os.path.isfile(out_path):
+        with open(out_path) as f:
+            previous = f.read()
+    argv = shlex.split(reviewer_command()) + [prompt(a.files, a.round, a.message, previous)]
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, stop_child)
+
+    for attempt in (1, 2):
+        code, out = run_once(argv, timeout)
+        ok = code == 0 and bool(VERDICT.search(out or ""))
+        if ok or attempt == 2:
+            break
+        why = "timeout" if code is None else (f"exit {code}" if code else "no verdict line")
+        print(f"[autopilot-review] attempt 1 failed ({why}), retrying once", file=sys.stderr)
+
+    with open(out_path, "w") as f:
+        f.write(out or "")
+    sys.stdout.write(out or "")
+    if not ok:
+        print(f"\n[autopilot-review] no verdict after 2 attempts; output in {out_path}", file=sys.stderr)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

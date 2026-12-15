@@ -1,0 +1,14 @@
+{
+  "name": "autopilot-skill",
+  "description": "The autopilot plugin for Claude Code: run a phased plan to the end with an external reviewer.",
+  "owner": {
+    "name": "alestormoody"
+  },
+  "plugins": [
+    {
+      "name": "autopilot",
+      "source": "./",
+      "description": "Runs a phased plan to the end without stopping: Definition of Done per phase, an external reviewer on every step, mediation after three rounds, and only intentional stops."
+    }
+  ]
+}

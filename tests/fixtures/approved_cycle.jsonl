@@ -1,0 +1,16 @@
+{"type": "permission-mode", "permissionMode": "auto", "sessionId": "s1"}
+{"type": "user", "sessionId": "s1", "message": {"role": "user", "content": "/autopilot .planning/PLAN.md"}}
+{"type": "assistant", "sessionId": "s1", "message": {"role": "assistant", "content": [{"type": "thinking", "thinking": "start with the first box", "signature": "x"}]}}
+{"type": "assistant", "sessionId": "s1", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01", "name": "Write", "input": {"file_path": "$PROJECT/src/app.py", "content": "print(1)\n"}}]}}
+{"type": "file-history-delta", "messageId": "m1", "trackingPath": "src/app.py"}
+{"type": "user", "sessionId": "s1", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_01", "content": "File created successfully"}]}}
+{"type": "assistant", "sessionId": "s1", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_02", "name": "Bash", "input": {"command": "python3 -m unittest", "description": "Run tests"}}]}}
+{"type": "user", "sessionId": "s1", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_02", "content": [{"type": "text", "text": "Ran 3 tests\nOK"}]}]}}
+{"type": "assistant", "sessionId": "s1", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_03", "name": "Bash", "input": {"command": "codex exec \"Review src/app.py. End with one line in the form APPROVED colon followed by yes or no.\" < /dev/null > /tmp/codex-box1.md 2>&1; tail -5 /tmp/codex-box1.md", "timeout": 600000}}]}}
+{"type": "user", "sessionId": "s1", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_03", "content": [{"type": "text", "text": "user\nReview src/app.py. End with APPROVED: yes or no.\ncodex\nNo real problems found.\nAPPROVED: yes"}]}]}}
+{"type": "api-request-blob", "hash": "h", "message": {"content": [{"type": "text", "text": "APPROVED: no"}]}}
+{"type": "assistant", "sessionId": "s1", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_04", "name": "Edit", "input": {"file_path": "$PROJECT/.planning/PLAN.md", "old_string": "- [ ] one", "new_string": "- [x] one"}}]}}
+{"type": "user", "sessionId": "s1", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_04", "content": "ok"}]}}
+{"type": "assistant", "sessionId": "s1", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_05", "name": "Bash", "input": {"command": "git add -A && git commit -qm \"Box one\""}}]}}
+{"type": "user", "sessionId": "s1", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_05", "content": ""}]}}
+{"type": "assistant", "sessionId": "s1", "message": {"role": "assistant", "content": [{"type": "text", "text": "Box one done and committed."}]}}

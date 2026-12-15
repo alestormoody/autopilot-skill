@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(./**)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(python3 -m unittest)",
+      "Bash(python3 -m unittest discover -s tests)",
+      "Bash(python3 -m pytest)",
+      "Bash(pytest)",
+      "Bash(npm test)",
+      "Bash(npm run build)",
+      "Bash(npm run lint)",
+      "Bash(composer test)",
+      "Bash(php artisan test)",
+      "Bash(vendor/bin/phpunit)"
+    ]
+  }
+}
